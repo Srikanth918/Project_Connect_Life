@@ -1,0 +1,85 @@
+package com.springKanth.spring_sec_demo.controller;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.springKanth.spring_sec_demo.model.User;
+//import com.springKanth.spring_sec_demo.service.JwtService;
+import com.springKanth.spring_sec_demo.service.JwtService;
+import com.springKanth.spring_sec_demo.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.*;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestTemplate;
+
+@RestController
+public class UserController {
+
+    @Autowired
+    private UserService service;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    AuthenticationManager authenticationManager;
+
+    @PostMapping("register")
+    public User register(@RequestBody User user) {
+        System.out.println("sending the user details to mydb-DB");
+        return service.savUser(user);
+    }
+
+    //The below is to get the token from the server when we have loged in
+    @PostMapping("login")
+    public String login(@RequestBody User user) {
+        Authentication authentication = authenticationManager
+                .authenticate(new UsernamePasswordAuthenticationToken(user.getUsername(), user.getPassword()));
+        if (authentication.isAuthenticated()) {
+//            return "success";
+//            System.out.println("we are getting the token");
+            return jwtService.generateToken(user.getUsername());
+        } else {
+
+            return "login failed";
+        }
+    }
+
+    @PostMapping("/llm-api")
+    public String llmApi(@RequestBody String input) {
+        try {
+            // Set headers
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            // Forward the exact JSON received from Postman
+            HttpEntity<String> entity = new HttpEntity<>(input, headers);
+
+            // Call external API
+            RestTemplate restTemplate = new RestTemplate();
+            String url = "https://santosh-ai-path-api.onrender.com/path-recommendations";
+
+            ResponseEntity<String> response = restTemplate.exchange(
+                    url,
+                    HttpMethod.POST,
+                    entity,
+                    String.class
+            );
+
+            //
+            ObjectMapper mapper = new ObjectMapper();
+            JsonNode responseJson = mapper.readTree(response.getBody());
+
+            return responseJson.get("recommendation").asText();
+
+        }
+        catch (Exception e) {
+            return "Error occurred: " + e.getMessage();
+        }
+    }
+}
