@@ -14,6 +14,7 @@ import org.springframework.security.config.annotation.authentication.builders.Au
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -23,6 +24,16 @@ import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+//import org.springframework.web.cors.reactive.CorsConfigurationSource;
+//import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -35,7 +46,7 @@ public class SecurityConfig {
     private JwtFilter jwtFiler;
 
     //becoz of the below method we are fetching the users from DB in a dynamic way.
-    public AuthenticationProvider authProvider(){
+    public AuthenticationProvider authProvider() {
 
         //The below object type indirectly implements the AuthenticationProvider -> interface
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
@@ -50,6 +61,8 @@ public class SecurityConfig {
         return provider;
 
     }
+
+
 
 
     //The entire spring security works under the security chain
@@ -97,17 +110,18 @@ public class SecurityConfig {
 
 
 //Below code is when we we dont use JSP pages
-        http.csrf(customizer -> customizer.disable()); //By doing this we are disabling the CSRF - TOKEN
+        http.csrf(AbstractHttpConfigurer::disable); //By doing this we are disabling the CSRF - TOKEN
 
+        http.cors(Customizer.withDefaults()); //By doing this we are disabling the CORS - Cross Origin Resource Sharing
         http.authorizeHttpRequests(request -> request
-                .requestMatchers("register", "login", "llm-api") //the code here is when we wanted to access the register link , we dont need to login
+                .requestMatchers("/register", "/login",  "/llm-api") //ode here is when we wanted to access the register link , we dont need to login
                 .permitAll()
                 .anyRequest().authenticated()); //Here we are enabling all the requests with security
 
 //        http.formLogin(Customizer.withDefaults());
 
         //by the below line, we get the basic pop up which need the login details without the login form
-        http.httpBasic(Customizer.withDefaults());
+//        http.httpBasic(Customizer.withDefaults());
 
         //When we are using the below session management we should not use the above form login, we should use restapi for all the requests also it makes our session stateless
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
@@ -148,5 +162,18 @@ public class SecurityConfig {
 //        // the below object indirectly implements the userdetailservice class
 //        return new InMemoryUserDetailsManager(user ,admin);
 //    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(List.of("http://localhost:3001")); // React app
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
 
 }

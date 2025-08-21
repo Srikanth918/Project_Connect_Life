@@ -11,10 +11,7 @@ import org.springframework.http.*;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
 @RestController
@@ -36,19 +33,52 @@ public class UserController {
     }
 
     //The below is to get the token from the server when we have loged in
+//    @PostMapping("login")
+//    public String login(@RequestBody User user) {
+//        Authentication authentication = authenticationManager
+//                .authenticate(new UsernamePasswordAuthenticationToken(user.getUsername(), user.getPassword()));
+//        if (authentication.isAuthenticated()) {
+////            return "success";
+////            System.out.println("we are getting the token");
+//            return jwtService.generateToken(user.getUsername());
+//        } else {
+//
+//            return "login failed";
+//        }
+//    }
     @PostMapping("login")
-    public String login(@RequestBody User user) {
-        Authentication authentication = authenticationManager
-                .authenticate(new UsernamePasswordAuthenticationToken(user.getUsername(), user.getPassword()));
-        if (authentication.isAuthenticated()) {
-//            return "success";
-//            System.out.println("we are getting the token");
-            return jwtService.generateToken(user.getUsername());
-        } else {
+    public ResponseEntity<?> login(@RequestBody User user) {
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(user.getUsername(), user.getPassword())
+            );
 
-            return "login failed";
+            if (authentication.isAuthenticated()) {
+                String token = jwtService.generateToken(user.getUsername());
+
+                // Return JSON response with token
+                return ResponseEntity.ok().body(
+                        new java.util.HashMap<String, String>() {{
+                            put("token", token);
+                            put("message", "Login successful");
+                        }}
+                );
+            } else {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                        new java.util.HashMap<String, String>() {{
+                            put("error", "Invalid username or password");
+                        }}
+                );
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                    new java.util.HashMap<String, String>() {{
+                        put("error", "Login failed: " + e.getMessage());
+                    }}
+            );
         }
     }
+
 
     @PostMapping("/llm-api")
     public String llmApi(@RequestBody String input) {
